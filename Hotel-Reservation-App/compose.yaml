@@ -8,7 +8,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "mongosh --quiet --eval 'try { rs.status() } catch (e) { rs.initiate({_id: \"rs0\", members: [{_id: 0, host: \"mongo:27017\"}]}) }' >/dev/null && mongosh --quiet --eval 'rs.status().myState === 1' | grep -q true",
+          'mongosh --quiet --eval ''try { rs.status() } catch (e) { rs.initiate({_id: "rs0", members: [{_id: 0, host: "mongo:27017"}]}) }'' >/dev/null && mongosh --quiet --eval ''rs.status().myState === 1'' | grep -q true',
         ]
       interval: 5s
       timeout: 3s
@@ -16,6 +16,8 @@ services:
       start_period: 10s
 
   backend:
+    image: ${DOCKERHUB_USER:-gauravjsh8}/hotel-backend:${IMAGE_TAG:-latest}
+
     build:
       context: ./backend
     environment:
@@ -48,6 +50,8 @@ services:
       start_period: 10s
 
   frontend:
+    image: ${DOCKERHUB_USER:-gauravjsh8}/hotel-frontend:${IMAGE_TAG:-latest}
+
     build:
       context: ./frontend
       args:
