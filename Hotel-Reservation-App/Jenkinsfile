@@ -2,12 +2,13 @@ pipeline {
      agent any
 
     environment {
-        DOCKERHUB_USER = 'gauravjsh8'
-        BACKEND_IMAGE  = "${DOCKERHUB_USER}/hotel-backend"
-        FRONTEND_IMAGE = "${DOCKERHUB_USER}/hotel-frontend"
-        APP_DIR        = 'Hotel-Reservation-App'
+        APP_DIR    = 'Hotel-Reservation-App'
+        // Docker Hub login from Jenkins credentials.
+        // Creates DOCKERHUB_USR (username) and DOCKERHUB_PSW (token).
+        // Each team member uses their own credential, so images go to their own account.
+        DOCKERHUB  = credentials('docker-hub-creds')
         // Secret text saved in Jenkins credentials, used by docker compose
-        JWT_SECRET     = credentials('hotel-jwt-secret')
+        JWT_SECRET = credentials('hotel-jwt-secret')
     }
 
     options {
@@ -61,25 +62,19 @@ pipeline {
         // Stage 5: build the Docker images
         stage('Build Docker Images') {
             steps {
-                sh "docker build -t ${BACKEND_IMAGE}:${BUILD_NUMBER} -t ${BACKEND_IMAGE}:latest ${APP_DIR}/backend"
-                sh "docker build --build-arg VITE_API_URL=/api -t ${FRONTEND_IMAGE}:${BUILD_NUMBER} -t ${FRONTEND_IMAGE}:latest ${APP_DIR}/frontend"
+                sh 'docker build -t "$DOCKERHUB_USR/hotel-backend:$BUILD_NUMBER" -t "$DOCKERHUB_USR/hotel-backend:latest" "$APP_DIR/backend"'
+                sh 'docker build --build-arg VITE_API_URL=/api -t "$DOCKERHUB_USR/hotel-frontend:$BUILD_NUMBER" -t "$DOCKERHUB_USR/hotel-frontend:latest" "$APP_DIR/frontend"'
             }
         }
 
         // Stage 6: push the images to Docker Hub
         stage('Push to Docker Hub') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'docker-hub-creds',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_PASS'
-                )]) {
-                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
-                    sh "docker push ${BACKEND_IMAGE}:${BUILD_NUMBER}"
-                    sh "docker push ${BACKEND_IMAGE}:latest"
-                    sh "docker push ${FRONTEND_IMAGE}:${BUILD_NUMBER}"
-                    sh "docker push ${FRONTEND_IMAGE}:latest"
-                }
+                sh 'echo "$DOCKERHUB_PSW" | docker login -u "$DOCKERHUB_USR" --password-stdin'
+                sh 'docker push "$DOCKERHUB_USR/hotel-backend:$BUILD_NUMBER"'
+                sh 'docker push "$DOCKERHUB_USR/hotel-backend:latest"'
+                sh 'docker push "$DOCKERHUB_USR/hotel-frontend:$BUILD_NUMBER"'
+                sh 'docker push "$DOCKERHUB_USR/hotel-frontend:latest"'
             }
             post {
                 always {
@@ -93,7 +88,7 @@ pipeline {
             steps {
                 dir(APP_DIR) {
                     // --wait waits until mongo and backend are healthy
-                    sh "IMAGE_TAG=${BUILD_NUMBER} FRONTEND_PORT=8081 docker compose -p hotel-jenkins up -d --no-build --wait"
+                    sh 'DOCKERHUB_USER="$DOCKERHUB_USR" IMAGE_TAG="$BUILD_NUMBER" FRONTEND_PORT=8081 docker compose -p hotel-jenkins up -d --no-build --wait'
                     sh 'docker compose -p hotel-jenkins ps'
                 }
             }
@@ -105,7 +100,7 @@ pipeline {
             junit testResults: "${APP_DIR}/frontend/test-results/*.xml", allowEmptyResults: true
         }
         success {
-            echo "Pipeline OK. Images: ${BACKEND_IMAGE}:${BUILD_NUMBER}, ${FRONTEND_IMAGE}:${BUILD_NUMBER}"
+            echo "Pipeline OK. Build ${BUILD_NUMBER} pushed to Docker Hub and deployed."
             echo 'App deployed at http://localhost:8081'
         }
         failure {
