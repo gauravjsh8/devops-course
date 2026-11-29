@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import AllReservationsPage from "../pages/AllReservationsPage";
 import { api } from "../api";
 
 vi.mock("../api", () => ({
-  api: { get: vi.fn(), patch: vi.fn(), put: vi.fn() },
+  api: { get: vi.fn(), patch: vi.fn(), put: vi.fn(), post: vi.fn() },
   authHeader: () => ({}),
   getErrorMessage: () => "Server error",
 }));
@@ -12,6 +13,7 @@ vi.mock("../api", () => ({
 const mockedGet = vi.mocked(api.get);
 const mockedPatch = vi.mocked(api.patch);
 const mockedPut = vi.mocked(api.put);
+const mockedPost = vi.mocked(api.post);
 
 const room = {
   _id: "room1",
@@ -23,6 +25,7 @@ const room = {
   pricePerNight: 100,
   facilities: [],
   photos: [],
+  status: "available",
 };
 
 const reservations = [
@@ -77,6 +80,82 @@ describe("AllReservationsPage", () => {
     expect(screen.getByText("Bob Brown")).toBeInTheDocument();
     expect(screen.getByText("Carol Jones")).toBeInTheDocument();
     expect(mockedGet).toHaveBeenCalledWith("/reservations", expect.anything());
+  });
+
+  it("shows and searches guest contact details for reservations without an account", async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        reservations: [
+          {
+            ...reservations[0],
+            _id: "guest-reservation",
+            customer: undefined,
+            guestName: "Walk-in Guest",
+            guestEmail: "walkin@example.com",
+          },
+        ],
+      },
+    });
+    render(<AllReservationsPage />);
+
+    expect(await screen.findByText("Walk-in Guest")).toBeInTheDocument();
+    expect(screen.getByText("walkin@example.com")).toBeInTheDocument();
+
+    fireEvent.change(
+      screen.getByPlaceholderText("Search number, customer or room"),
+      { target: { value: "walkin@example.com" } },
+    );
+    expect(screen.getByText("Walk-in Guest")).toBeInTheDocument();
+  });
+
+  it("lets a receptionist create a guest reservation with name and email", async () => {
+    mockedGet.mockImplementation((url) =>
+      Promise.resolve({
+        data: url === "/rooms" ? { rooms: [room] } : { reservations },
+      }),
+    );
+    mockedPost.mockResolvedValue({ data: {} });
+    render(<AllReservationsPage canCreate />);
+    await screen.findByText("Alice Smith");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create reservation" }),
+    );
+    await screen.findByRole("option", { name: "Room 101 — double" });
+    await userEvent.type(screen.getByLabelText("Customer name"), "Sam Guest");
+    await userEvent.type(
+      screen.getByLabelText("Customer email"),
+      "sam@example.com",
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Room"), "room1");
+    await userEvent.type(screen.getByLabelText("Check-in"), "2030-05-01");
+    await userEvent.type(screen.getByLabelText("Check-out"), "2030-05-03");
+    await userEvent.clear(screen.getByLabelText("Guests"));
+    await userEvent.type(screen.getByLabelText("Guests"), "2");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create reservation" }),
+    );
+
+    expect(await screen.findByText("Reservation created.")).toBeInTheDocument();
+    expect(mockedPost).toHaveBeenCalledWith(
+      "/reservations",
+      {
+        guestName: "Sam Guest",
+        guestEmail: "sam@example.com",
+        roomId: "room1",
+        checkIn: "2030-05-01",
+        checkOut: "2030-05-03",
+        guestCount: 2,
+      },
+      expect.anything(),
+    );
+  });
+
+  it("keeps the reservation table horizontally scrollable on narrow screens", async () => {
+    render(<AllReservationsPage />);
+
+    const table = await screen.findByRole("table");
+    expect(table.parentElement).toHaveClass("overflow-x-auto");
   });
 
   it("shows a past confirmed booking as completed without buttons", async () => {

@@ -56,6 +56,9 @@ export async function createRoom(req: Request, res: Response): Promise<void> {
     room.set("description", body.description.trim());
     room.set("maxGuests", body.maxGuests);
     room.set("pricePerNight", body.pricePerNight);
+    if (body.status !== undefined) {
+      room.set("status", body.status);
+    }
     room.set("facilities", body.facilities);
     room.set("photos", body.photos);
     await room.save();
@@ -227,7 +230,7 @@ export async function setRoomUnavailable(
       res.status(404).json({ message: "Room not found" });
       return;
     }
-    room.status = req.body.unavailable ? "maintenance" : "available";
+    room.status = req.body.unavailable ? "unavailable" : "available";
     await room.save();
     res.status(200).json({ message: "Room availability updated", room });
   } catch (error) {

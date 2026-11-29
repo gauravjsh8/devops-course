@@ -269,8 +269,8 @@ test("adminRoomRoutes allow administrators and reject other roles", async () => 
   );
   assert.equal(updated.response.status, 200);
   assert.equal(price.data.room.pricePerNight, 150);
-  assert.equal(unavailable.data.room.status, "maintenance");
-  assert.equal((await Room.findById(roomId))?.status, "maintenance");
+  assert.equal(unavailable.data.room.status, "unavailable");
+  assert.equal((await Room.findById(roomId))?.status, "unavailable");
 
   const available = await request(
     `/api/admin/rooms/${roomId}/availability`,
@@ -291,6 +291,26 @@ test("adminRoomRoutes allow administrators and reject other roles", async () => 
   assert.equal((await request("/api/rooms")).data.count, 0);
 });
 
+test("adminRoomCreation_preserves all supported room statuses", async () => {
+  const token = await staffToken("administrator");
+
+  for (const [index, status] of ["available", "maintenance", "unavailable"].entries()) {
+    const created = await request("/api/admin/rooms", {
+      method: "POST",
+      body: {
+        ...roomPayload,
+        roomNumber: `10${index + 1}`,
+        status,
+      },
+      token,
+    });
+
+    assert.equal(created.response.status, 201);
+    assert.equal(created.data.room.status, status);
+    assert.equal((await Room.findById(created.data.room._id))?.status, status);
+  }
+});
+
 test("roomRoutesRejectInvalidUpdatesAndDuplicateNumbers", async () => {
   const token = await staffToken("administrator");
   const firstRoom = await request("/api/rooms", {
@@ -308,10 +328,16 @@ test("roomRoutesRejectInvalidUpdatesAndDuplicateNumbers", async () => {
     body: { status: "not-a-status" },
     token,
   });
+  const removedStatus = await request(`/api/rooms/${firstRoom.data.room._id}`, {
+    method: "PUT",
+    body: { status: "occupied" },
+    token,
+  });
 
   assert.equal(firstRoom.response.status, 201);
   assert.equal(duplicate.response.status, 409);
   assert.equal(invalidUpdate.response.status, 400);
+  assert.equal(removedStatus.response.status, 400);
 });
 
 test("requireAuth_rejectsMalformedAndLoggedOutTokens", async () => {

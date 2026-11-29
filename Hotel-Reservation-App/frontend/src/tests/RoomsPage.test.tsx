@@ -77,6 +77,33 @@ describe("RoomsPage", () => {
     expect(mockGet).toHaveBeenCalledWith("/rooms");
   });
 
+  it("shows an error instead of crashing when the room-list response is malformed", async () => {
+    mockGet.mockResolvedValue({ data: { message: "Unexpected response" } });
+    showPage(null);
+
+    expect(
+      await screen.findByText("The server returned an invalid room list."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Rooms could not be displayed.")).toBeInTheDocument();
+  });
+
+  it("handles a malformed room-search response without crashing", async () => {
+    mockGet.mockImplementation(async (url: string) =>
+      url === "/rooms"
+        ? { data: { rooms: [room] } }
+        : { data: { message: "Unexpected response" } },
+    );
+    showPage(null);
+    await screen.findByText("Room 101");
+
+    await search();
+
+    expect(
+      await screen.findByText("The server returned an invalid room list."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Rooms could not be displayed.")).toBeInTheDocument();
+  });
+
   it("shows the total price and a Book button for a customer after searching", async () => {
     showPage(customer);
     await screen.findByText("Room 101");

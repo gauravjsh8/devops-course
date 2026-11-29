@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import axios, { AxiosHeaders } from "axios";
-import { getErrorMessage } from "../api";
+import { api, getErrorMessage } from "../api";
 
 describe("API helpers", () => {
+  it("uses the local backend when no development API URL is configured", () => {
+    if (!import.meta.env.VITE_API_URL && import.meta.env.DEV) {
+      expect(api.defaults.baseURL).toBe("http://localhost:3000/api");
+    }
+  });
+
   it("returns the readable server message", () => {
     const error = new axios.AxiosError(
       "Request failed",

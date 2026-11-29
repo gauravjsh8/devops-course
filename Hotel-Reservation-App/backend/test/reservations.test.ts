@@ -106,6 +106,26 @@ test("customer can book a room and it disappears from search", async () => {
   assert.equal(search.data.rooms[0].roomNumber, "102");
 });
 
+test("staff reservation list includes anonymous guest contact details", async () => {
+  const receptionist = await loginAs("reception@example.com", "receptionist");
+  const roomId = await makeRoom("101");
+
+  const created = await call("/api/reservations", "POST", undefined, {
+    roomId,
+    checkIn: day(10),
+    checkOut: day(12),
+    guestCount: 1,
+    guestName: "Walk-in Guest",
+    guestEmail: "walkin@example.com",
+  });
+  assert.equal(created.status, 201);
+
+  const listed = await call("/api/reservations", "GET", receptionist);
+  assert.equal(listed.status, 200);
+  assert.equal(listed.data.reservations[0].guestName, "Walk-in Guest");
+  assert.equal(listed.data.reservations[0].guestEmail, "walkin@example.com");
+});
+
 test("double booking is rejected", async () => {
   const token = await loginAs("customer@example.com", "customer");
   const roomId = await makeRoom("101");
@@ -190,9 +210,12 @@ test("room search rejects invalid dates and guest counts", async () => {
 });
 
 test("room search excludes unavailable rooms and rooms below guest capacity", async () => {
-  const unavailableRoomId = await makeRoom("101");
-  const smallRoomId = await makeRoom("102");
-  await Room.findByIdAndUpdate(unavailableRoomId, { status: "maintenance" });
+  const maintenanceRoomId = await makeRoom("101");
+  const unavailableRoomId = await makeRoom("102");
+  const smallRoomId = await makeRoom("103");
+  const availableRoomId = await makeRoom("104");
+  await Room.findByIdAndUpdate(maintenanceRoomId, { status: "maintenance" });
+  await Room.findByIdAndUpdate(unavailableRoomId, { status: "unavailable" });
   await Room.findByIdAndUpdate(smallRoomId, { maxGuests: 1 });
 
   const search = await call(
@@ -200,7 +223,8 @@ test("room search excludes unavailable rooms and rooms below guest capacity", as
   );
 
   assert.equal(search.status, 200);
-  assert.equal(search.data.count, 0);
+  assert.equal(search.data.count, 1);
+  assert.equal(search.data.rooms[0]._id, availableRoomId);
 });
 
 test("reservation rejects invalid date ranges and guest counts", async () => {
@@ -312,13 +336,27 @@ test("customers list only their bookings at the reservation collection route", a
   assert.equal(theirs.data.count, 0);
 });
 
-test("receptionist can create, view, modify, and cancel a customer booking", async () => {
+test("receptionist can create, view, modify, and cancel a guest booking", async () => {
   const customer = await loginAs("customer@example.com", "customer");
   const receptionist = await loginAs("reception@example.com", "receptionist");
   const roomId = await makeRoom("101");
 
+  const missingGuestDetails = await call(
+    "/api/reservations",
+    "POST",
+    receptionist,
+    {
+      roomId,
+      checkIn: day(10),
+      checkOut: day(12),
+      guestCount: 1,
+    },
+  );
+  assert.equal(missingGuestDetails.status, 400);
+
   const created = await call("/api/reservations", "POST", receptionist, {
-    customerId: (await User.findOne({ email: "customer@example.com" }))!.id,
+    guestName: "Reception Guest",
+    guestEmail: "reception-guest@example.com",
     roomId,
     checkIn: day(10),
     checkOut: day(12),
@@ -326,9 +364,14 @@ test("receptionist can create, view, modify, and cancel a customer booking", asy
   });
 
   assert.equal(created.status, 201);
+  assert.equal(created.data.reservation.customer, undefined);
+  assert.equal(created.data.reservation.guestName, "Reception Guest");
+  assert.equal(created.data.reservation.guestEmail, "reception-guest@example.com");
   const all = await call("/api/reservations", "GET", receptionist);
   assert.equal(all.status, 200);
   assert.equal(all.data.count, 1);
+  assert.equal(all.data.reservations[0].guestName, "Reception Guest");
+  assert.equal(all.data.reservations[0].guestEmail, "reception-guest@example.com");
 
   const id = created.data.reservation._id;
   assert.equal(
@@ -353,5 +396,5 @@ test("receptionist can create, view, modify, and cancel a customer booking", asy
   );
   assert.equal(cancelled.status, 200);
   assert.equal(cancelled.data.reservation.status, "cancelled");
-  assert.equal((await call("/api/reservations", "GET", customer)).data.count, 1);
+  assert.equal((await call("/api/reservations", "GET", customer)).data.count, 0);
 });
