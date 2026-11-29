@@ -1,0 +1,110 @@
+pipeline {
+     agent any
+
+    environment {
+        APP_DIR    = 'Hotel-Reservation-App'
+        // Docker Hub login from Jenkins credentials.
+        // Creates DOCKERHUB_USR (username) and DOCKERHUB_PSW (token).
+        // Each team member uses their own credential, so images go to their own account.
+        DOCKERHUB  = credentials('docker-hub-creds')
+        // Secret text saved in Jenkins credentials, used by docker compose
+        JWT_SECRET = credentials('hotel-jwt-secret')
+    }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        timeout(time: 60, unit: 'MINUTES')
+    }
+
+    stages {
+        // Stage 1: get the code from GitHub
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        // Stage 2: check that the tools exist
+        stage('Check Tools') {
+            steps {
+                sh 'node --version'
+                sh 'npm --version'
+                sh 'git --version'
+                sh 'docker --version'
+                sh 'docker compose version'
+            }
+        }
+
+        // Stage 3: backend
+        stage('Backend: Install, Test, Build') {
+            steps {
+                dir("${APP_DIR}/backend") {
+                    sh 'npm ci'
+                    sh 'npm test'
+                    sh 'npm run build'
+                }
+            }
+        }
+
+        // Stage 4: frontend
+        stage('Frontend: Install, Lint, Test, Build') {
+            steps {
+                dir("${APP_DIR}/frontend") {
+                    sh 'npm ci'
+                    sh 'npm run lint'
+                    // also writes a JUnit report that Jenkins can show
+                    sh 'npx vitest run --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml'
+                    sh 'npm run build'
+                }
+            }
+        }
+
+        // Stage 5: build the Docker images
+        stage('Build Docker Images') {
+            steps {
+                sh 'docker build -t "$DOCKERHUB_USR/hotel-backend:$BUILD_NUMBER" -t "$DOCKERHUB_USR/hotel-backend:latest" "$APP_DIR/backend"'
+                sh 'docker build --build-arg VITE_API_URL=/api -t "$DOCKERHUB_USR/hotel-frontend:$BUILD_NUMBER" -t "$DOCKERHUB_USR/hotel-frontend:latest" "$APP_DIR/frontend"'
+            }
+        }
+
+        // Stage 6: push the images to Docker Hub
+        stage('Push to Docker Hub') {
+            steps {
+                sh 'echo "$DOCKERHUB_PSW" | docker login -u "$DOCKERHUB_USR" --password-stdin'
+                sh 'docker push "$DOCKERHUB_USR/hotel-backend:$BUILD_NUMBER"'
+                sh 'docker push "$DOCKERHUB_USR/hotel-backend:latest"'
+                sh 'docker push "$DOCKERHUB_USR/hotel-frontend:$BUILD_NUMBER"'
+                sh 'docker push "$DOCKERHUB_USR/hotel-frontend:latest"'
+            }
+            post {
+                always {
+                    sh 'docker logout'
+                }
+            }
+        }
+
+        // Stage 7: deploy the whole app with Docker Compose
+        stage('Deploy with Docker Compose') {
+            steps {
+                dir(APP_DIR) {
+                    // --wait waits until mongo and backend are healthy
+                    sh 'DOCKERHUB_USER="$DOCKERHUB_USR" IMAGE_TAG="$BUILD_NUMBER" FRONTEND_PORT=8081 docker compose -p hotel-jenkins up -d --no-build --wait'
+                    sh 'docker compose -p hotel-jenkins ps'
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            junit testResults: "${APP_DIR}/frontend/test-results/*.xml", allowEmptyResults: true
+        }
+        success {
+            echo "Pipeline OK. Build ${BUILD_NUMBER} pushed to Docker Hub and deployed."
+            echo 'App deployed at http://localhost:8081'
+        }
+        failure {
+            echo 'Pipeline failed. Check the Console Output.'
+        }
+    }
+}
