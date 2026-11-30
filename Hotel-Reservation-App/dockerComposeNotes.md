@@ -25,10 +25,45 @@ credentials:
 ```sh
 docker compose exec \
   -e STAFF_NAME="Hotel Administrator" \
-  -e STAFF_EMAIL="admin@example.com" \
-  -e STAFF_PASSWORD="replace-with-a-local-password" \
+  -e STAFF_EMAIL="admin@compose.com" \
+  -e STAFF_PASSWORD="admin1000" \
   -e STAFF_ROLE=administrator \
   backend node dist/createStaffUser.js
+```
+
+Create or update a receptionist account the same way, changing the role:
+
+```sh
+docker compose exec \
+  -e STAFF_NAME="Hotel Receptionist" \
+  -e STAFF_EMAIL="receptionist@compose.com" \
+  -e STAFF_PASSWORD="receptionist1000" \
+  -e STAFF_ROLE=receptionist \
+  backend node dist/createStaffUser.js
+```
+
+## Access persistent data
+
+The named volumes are mounted inside the services at `/data/db` in MongoDB
+and `/app/uploads` in the backend. Run these from the directory containing
+`compose.yaml`:
+
+```sh
+docker compose exec mongo ls /data/db
+docker compose exec backend ls /app/uploads
+```
+
+Use MongoDB tools to inspect database records; do not edit files under
+`/data/db` directly:
+
+```sh
+docker compose exec mongo mongosh "mongodb://localhost:27017/hotel-reservation?replicaSet=rs0"
+```
+
+To copy uploaded images from the backend container to a local backup folder:
+
+```sh
+docker compose cp backend:/app/uploads ./uploads-backup
 ```
 
 Stop and remove containers with `docker compose down`; named volumes are
