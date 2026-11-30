@@ -16,13 +16,15 @@ export interface Room {
   photos: string[];
   nights?: number;
   totalPrice?: number;
-  status?: "available" | "occupied" | "maintenance";
+  status?: "available" | "maintenance" | "unavailable";
 }
 export interface Reservation {
   _id: string;
   reservationNumber: string;
   room: Room;
   customer?: { _id: string; name: string; email: string };
+  guestName?: string;
+  guestEmail?: string;
   checkIn: string;
   checkOut: string;
   guestCount: number;

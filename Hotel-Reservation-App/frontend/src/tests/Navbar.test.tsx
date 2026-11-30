@@ -30,25 +30,51 @@ function showNavbar(user: User | null) {
   return onLogout;
 }
 
+async function openMenu() {
+  await userEvent.click(
+    screen.getByRole("button", { name: "Open navigation menu" }),
+  );
+}
+
 describe("Navbar", () => {
-  it("shows Log in and Sign up when logged out", () => {
+  it("opens and closes the mobile navigation menu", async () => {
     showNavbar(null);
 
+    const menuButton = screen.getByRole("button", {
+      name: "Open navigation menu",
+    });
+    const menu = document.getElementById("primary-navigation");
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    expect(menu).toHaveClass("hidden");
+
+    await openMenu();
+    expect(screen.getByRole("button", { name: "Close navigation menu" }))
+      .toHaveAttribute("aria-expanded", "true");
+    expect(menu).toHaveClass("flex");
+    expect(menu).not.toHaveClass("hidden");
+    expect(screen.getByText("Rooms")).toBeInTheDocument();
     expect(screen.getByText("Log in")).toBeInTheDocument();
     expect(screen.getByText("Sign up")).toBeInTheDocument();
-    expect(screen.queryByText("Log out")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByText("Rooms"));
+    expect(
+      screen.getByRole("button", { name: "Open navigation menu" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(menu).toHaveClass("hidden");
   });
 
-  it("shows customer links for a customer", () => {
+  it("shows customer links for a customer", async () => {
     showNavbar(customer);
+    await openMenu();
 
     expect(screen.getByText("Gaurav")).toBeInTheDocument();
     expect(screen.getByText("My reservations")).toBeInTheDocument();
     expect(screen.queryByText("Manage rooms")).not.toBeInTheDocument();
   });
 
-  it("shows admin links for an administrator", () => {
+  it("shows admin links for an administrator", async () => {
     showNavbar(admin);
+    await openMenu();
 
     expect(screen.getByText("All reservations")).toBeInTheDocument();
     expect(screen.getByText("Manage rooms")).toBeInTheDocument();
@@ -58,6 +84,7 @@ describe("Navbar", () => {
 
   it("calls onLogout when Log out is clicked", async () => {
     const onLogout = showNavbar(customer);
+    await openMenu();
 
     await userEvent.click(screen.getByText("Log out"));
 

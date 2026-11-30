@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import Reservation from "../models/reservation";
 import Room from "../models/room";
-import User from "../models/user";
 
 // Error with an HTTP status code, same idea as AuthServiceError
 export class ReservationError extends Error {
@@ -22,7 +21,6 @@ export interface CurrentUser {
 
 export interface ReservationInput {
   roomId?: string;
-  customerId?: string;
   guestName?: string;
   guestEmail?: string;
   checkIn?: string;
@@ -131,7 +129,7 @@ export async function searchAvailableRooms(
     }));
 }
 
-// ---------- customer ----------
+// ---------- reservation creation ----------
 
 export async function createReservation(
   user: CurrentUser | undefined,
@@ -167,18 +165,6 @@ export async function createReservation(
 
   if (user?.role === "customer") {
     customerId = user.id;
-  } else if (user?.role === "receptionist") {
-    if (!data.customerId || !mongoose.isValidObjectId(data.customerId)) {
-      throw new ReservationError("A valid customerId is required", 400);
-    }
-    const customer = await User.findOne({
-      _id: data.customerId,
-      role: "customer",
-    });
-    if (!customer) {
-      throw new ReservationError("Customer not found", 404);
-    }
-    customerId = customer.id;
   } else if (user?.role === "administrator") {
     throw new ReservationError(
       "Administrators cannot create customer reservations",
@@ -216,7 +202,7 @@ export async function createReservation(
     // Temporarily change the room document so concurrent bookings conflict.
     const guard = await Room.updateOne(
       { _id: room._id, isActive: true, status: "available" },
-      { $set: { status: "occupied" } },
+      { $set: { status: "unavailable" } },
       { session },
     );
     if (guard.modifiedCount !== 1) {
@@ -252,7 +238,7 @@ export async function createReservation(
       { session },
     );
     await Room.updateOne(
-      { _id: room._id, status: "occupied" },
+      { _id: room._id, status: "unavailable" },
       { $set: { status: "available" } },
       { session },
     );

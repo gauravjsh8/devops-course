@@ -11,6 +11,15 @@ interface Props {
 }
 
 const today = new Date().toISOString().slice(0, 10);
+const invalidRoomListMessage = "The server returned an invalid room list.";
+
+function getRoomList(data: unknown): Room[] | null {
+  if (typeof data !== "object" || data === null || !("rooms" in data)) {
+    return null;
+  }
+
+  return Array.isArray(data.rooms) ? (data.rooms as Room[]) : null;
+}
 
 function RoomsPage({ user }: Props) {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -24,7 +33,14 @@ function RoomsPage({ user }: Props) {
   const [confirmation, setConfirmation] = useState<{
     reservationNumber: string;
     status: string;
+    guestName: string;
     email: string;
+    roomNumber: string;
+    roomType: string;
+    checkIn: string;
+    checkOut: string;
+    guestCount: number;
+    totalPrice: number;
     emailSent: boolean;
   } | null>(null);
   const [detailsRoom, setDetailsRoom] = useState<Room | null>(null);
@@ -32,7 +48,15 @@ function RoomsPage({ user }: Props) {
   useEffect(() => {
     api
       .get("/rooms")
-      .then((response) => setRooms(response.data.rooms))
+      .then((response) => {
+        const roomList = getRoomList(response.data);
+        if (!roomList) {
+          setRooms([]);
+          setError(invalidRoomListMessage);
+          return;
+        }
+        setRooms(roomList);
+      })
       .catch((error) => setError(getErrorMessage(error)));
   }, []);
 
@@ -44,7 +68,14 @@ function RoomsPage({ user }: Props) {
       const response = await api.get("/rooms/available", {
         params: { checkIn, checkOut, guests },
       });
-      setRooms(response.data.rooms);
+      const roomList = getRoomList(response.data);
+      if (!roomList) {
+        setRooms([]);
+        setSearched(true);
+        setError(invalidRoomListMessage);
+        return;
+      }
+      setRooms(roomList);
       setSearched(true);
     } catch (error) {
       setError(getErrorMessage(error));
@@ -76,7 +107,14 @@ function RoomsPage({ user }: Props) {
       setConfirmation({
         reservationNumber: response.data.reservation.reservationNumber,
         status: response.data.reservation.status,
+        guestName: user?.name ?? guestName,
         email: user?.email ?? guestEmail,
+        roomNumber: reviewRoom.roomNumber,
+        roomType: reviewRoom.roomType,
+        checkIn,
+        checkOut,
+        guestCount: guests,
+        totalPrice: response.data.reservation.totalPrice,
         emailSent: Boolean(response.data.emailSent),
       });
     } catch (error) {
@@ -166,7 +204,11 @@ function RoomsPage({ user }: Props) {
 
         {rooms.length === 0 ? (
           <p className="rounded-xl bg-white p-6 text-center text-slate-500 shadow">
-            {searched ? "No free rooms for these dates." : "No rooms yet."}
+            {error
+              ? "Rooms could not be displayed."
+              : searched
+                ? "No free rooms for these dates."
+                : "No rooms yet."}
           </p>
         ) : (
           <div className="grid gap-6 md:grid-cols-2">

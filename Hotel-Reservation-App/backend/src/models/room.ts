@@ -7,7 +7,7 @@ export interface IRoom extends Document {
   description: string;
   maxGuests: number;
   pricePerNight: number;
-  status: "available" | "occupied" | "maintenance";
+  status: "available" | "maintenance" | "unavailable";
   isActive: boolean;
   facilities: string[];
   photos: string[];
@@ -64,7 +64,7 @@ const roomSchema = new Schema<IRoom>(
 
     status: {
       type: String,
-      enum: ["available", "occupied", "maintenance"],
+      enum: ["available", "maintenance", "unavailable"],
       default: "available",
     },
 
