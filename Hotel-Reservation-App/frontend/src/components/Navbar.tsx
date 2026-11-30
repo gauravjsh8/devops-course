@@ -15,7 +15,7 @@ function Navbar({ user, onLogout }: Props) {
   }
 
   return (
-    <nav className="sticky top-0 z-10 bg-white px-3 py-3 shadow-sm sm:px-6">
+    <nav className="sticky top-0 z-10 bg-white px-3 py-3 shadow-sm sm:px-6 lg:flex lg:items-center lg:gap-6">
       <div className="flex items-center justify-between">
         <Link to="/" onClick={closeMenu} className="flex items-center gap-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 font-bold text-white">
@@ -61,10 +61,9 @@ function Navbar({ user, onLogout }: Props) {
           )}
         </button>
       </div>
-
       <div
         id="primary-navigation"
-        className={`${menuOpen ? "flex" : "hidden"} mt-3 flex-col gap-2 border-t border-slate-200 pt-3 lg:flex lg:flex-row lg:items-center lg:gap-2 lg:border-0 lg:pt-0`}
+        className={`${menuOpen ? "flex" : "hidden"} mt-3 flex-col gap-2 border-t border-slate-200 pt-3 lg:mt-0 lg:flex lg:flex-1 lg:flex-row lg:items-center lg:gap-2 lg:border-0 lg:pt-0`}
       >
         <div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
           <Link
