@@ -16,13 +16,15 @@ services:
       start_period: 10s
 
   backend:
-    image: ${DOCKERHUB_USER:-gauravjsh8}/hotel-backend:${IMAGE_TAG:-latest}
-
     build:
       context: ./backend
     environment:
       MONGO_URI: mongodb://mongo:27017/hotel-reservation?replicaSet=rs0
       PORT: 3000
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -50,8 +52,6 @@ services:
       start_period: 10s
 
   frontend:
-    image: ${DOCKERHUB_USER:-gauravjsh8}/hotel-frontend:${IMAGE_TAG:-latest}
-
     build:
       context: ./frontend
       args:
