@@ -31,6 +31,8 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+
+    image: ${DOCKERHUB_USER:-basliela}/hotel-backend:${IMAGE_TAG:-latest}
     expose:
       - "3000"
     volumes:
@@ -61,6 +63,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    image: ${DOCKERHUB_USER:-basliela}/hotel-frontend:${IMAGE_TAG:-latest}
 
 volumes:
   mongo_data:
