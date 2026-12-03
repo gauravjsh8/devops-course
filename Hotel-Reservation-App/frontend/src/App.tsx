@@ -45,7 +45,7 @@ function App() {
     <div className="min-h-screen bg-slate-100">
       <Navbar user={user} onLogout={logout} />
 
-      <main className="mx-auto max-w-5xl p-6">
+      <main className="mx-auto max-w-5xl p-4 sm:p-6">
         <Routes>
           {/* Everyone */}
           <Route path="/" element={<HomePage user={user} />} />
@@ -65,7 +65,11 @@ function App() {
           <Route
             path="/reservations"
             element={
-              isStaff ? <AllReservationsPage /> : <Navigate to="/login" />
+              isStaff ? (
+                <AllReservationsPage canCreate={user?.role === "receptionist"} />
+              ) : (
+                <Navigate to="/login" />
+              )
             }
           />
 

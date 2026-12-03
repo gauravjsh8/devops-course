@@ -72,6 +72,27 @@ describe("AdminRoomsPage", () => {
     expect(await screen.findByText("Room 105 added.")).toBeInTheDocument();
   });
 
+  it("offers and submits all supported room statuses", async () => {
+    mockPost.mockResolvedValue({ data: {} });
+    render(<AdminRoomsPage />);
+    await screen.findByText("101");
+
+    const status = screen.getByRole("combobox", { name: "Room status" });
+    expect(
+      Array.from(status.querySelectorAll("option"), (option) => option.value),
+    ).toEqual(["available", "maintenance", "unavailable"]);
+    await userEvent.selectOptions(status, "unavailable");
+    await userEvent.type(screen.getAllByRole("textbox")[0], "105");
+    await userEvent.type(screen.getAllByRole("textbox")[1], "Test room");
+    await userEvent.click(screen.getByRole("button", { name: "Add room" }));
+
+    expect(mockPost).toHaveBeenCalledWith(
+      "/rooms",
+      expect.objectContaining({ roomNumber: "105", status: "unavailable" }),
+      {},
+    );
+  });
+
   it("archives a room after confirming", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     mockDelete.mockResolvedValue({ data: {} });

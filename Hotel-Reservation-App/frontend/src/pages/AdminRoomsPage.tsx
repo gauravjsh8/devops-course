@@ -11,7 +11,7 @@ const emptyForm = {
   description: "",
   facilities: "",
   photo: "",
-  status: "available",
+  status: "available" as Room["status"],
 };
 
 type RoomForm = typeof emptyForm;
@@ -164,7 +164,7 @@ function AdminRoomsPage() {
       {/* Add / edit form */}
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-2xl bg-white p-6 shadow"
+        className="space-y-4 rounded-2xl bg-white p-4 shadow sm:p-6"
       >
         <h2 className="text-xl font-semibold text-slate-800">
           {editingId ? `Edit room ${form.roomNumber}` : "Add a new room"}
@@ -249,12 +249,14 @@ function AdminRoomsPage() {
               Status
             </label>
             <select
+              aria-label="Room status"
               value={form.status}
               onChange={(e) => updateField("status", e.target.value)}
               className={inputStyle}
             >
               <option value="available">Available</option>
               <option value="maintenance">Maintenance</option>
+              <option value="unavailable">Unavailable</option>
             </select>
           </div>
         </div>
@@ -329,7 +331,7 @@ function AdminRoomsPage() {
       </form>
 
       <div className="overflow-x-auto rounded-2xl bg-white shadow">
-        <table className="w-full text-left">
+        <table className="min-w-[640px] w-full text-left">
           <thead className="border-b border-slate-200 bg-slate-50 text-sm text-slate-600">
             <tr>
               <th className="px-4 py-3">Photo</th>
@@ -364,9 +366,11 @@ function AdminRoomsPage() {
                 <td className="px-4 py-3">
                   <span
                     className={
-                      room.status === "maintenance"
-                        ? "rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-700"
-                        : "rounded-full bg-green-100 px-3 py-1 text-sm text-green-700"
+                      room.status === "available"
+                        ? "rounded-full bg-green-100 px-3 py-1 text-sm text-green-700"
+                        : room.status === "maintenance"
+                          ? "rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-700"
+                          : "rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700"
                     }
                   >
                     {room.status ?? "available"}
